@@ -187,11 +187,8 @@ echo "#------------------------------------------------------------------------"
 RSA_PRIV=${MBEDTLS_DIR}/programs/pkey/rsa_priv.txt
 grep -E '^\s*(P|Q) =' ${RSA_PRIV}
 echo "#------------------------------------------------------------------------"
-# PoC2's trace has no key header, so in raw mode we supply the PUBLIC modulus N
-# from the key file for jitter correction.
-if [[ -n "${ANALYZE_FLAG}" ]]; then
-    ${ANALYZER}/1-analyze-trace.sh ${ANALYZE_FLAG} -t ${TRACE_POC2} --modulus-from ${RSA_PRIV}
-else
-    ${ANALYZER}/1-analyze-trace.sh ${ANALYZE_FLAG} -t ${TRACE_POC2}
-fi
+# PoC2's trace has no key header (unlike PoC1), so we always supply the PUBLIC
+# modulus N from the key file -- in every mode, not just raw. The analyzer uses
+# it to verify the recovery and correct any single-step jitter in the shifts.
+${ANALYZER}/1-analyze-trace.sh ${ANALYZE_FLAG} -t ${TRACE_POC2} --modulus-from ${RSA_PRIV}
 echo "#########################################################################"

@@ -159,16 +159,22 @@ def main():
 
         if N is not None:
             if p * q == N:
-                print("exact recovery and verified against n)")
+                print("exact recovery, verified against public modulus N")
             else:
                 print("applying jitter correction")
                 fix = correct_with_modulus(SHIFTS_u, SHIFTS_v, SUBS, N)
                 if fix is None:
-                    print("no correction satisfies n, printing uncorrected recovery ",
-                          file=sys.stderr)
-                else:
-                    p, q, note = fix
-                    print(f"{note}; keys found with correction")
+                    # The recovered primes do not multiply to the public modulus
+                    # and no single-step jitter correction fixes them. Fail loudly
+                    # with a non-zero exit so a wrong key can never look like a pass.
+                    print("RECOVERY FAILED: recovered primes do not satisfy the "
+                          "public modulus N, and no single-step jitter correction "
+                          "was found.")
+                    print(f"unverified p = 0x{p:x}", file=sys.stderr)
+                    print(f"unverified q = 0x{q:x}", file=sys.stderr)
+                    sys.exit(2)
+                p, q, note = fix
+                print(f"{note}; keys found with correction")
 
         # Output only the recovered p and q
         print(f"p = 0x{p:x}")

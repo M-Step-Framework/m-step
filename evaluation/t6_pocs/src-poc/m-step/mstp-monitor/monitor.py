@@ -66,9 +66,11 @@ def capture_uart_output(log_file):
         start_time = time.time()
         line_count = 0
 
-        # Open file immediately so we can stream data directly to disk
+        # Open file immediately so we can stream data directly to disk.
+        # Truncate ('w') so each capture starts from a clean file and runs are
+        # never concatenated (a stale run would break key recovery).
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(log_file, 'a') as f:
+        with open(log_file, 'w') as f:
             f.write(f"\n{'='*60}\n")
             f.write(f"Test run at {timestamp}\n")
             f.write(f"{'='*60}\n")
