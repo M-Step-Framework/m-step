@@ -18,6 +18,7 @@ DEPLOY=false  # default
 MONITOR=false  # default
 VISUALIZER=false  # default
 RAW_TRACE=""  # default
+FORCE_REGRESSION=false  # default
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -58,6 +59,10 @@ while [[ $# -gt 0 ]]; do
             DEPLOY=true
             shift
             ;;
+        -fr|--force-regression)
+            FORCE_REGRESSION=true
+            shift
+            ;;
         -m|--monitor)
             MONITOR=true
             RAW_TRACE="$2"
@@ -80,7 +85,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         *)
             echo "Unknown argument: $1"
-            echo "Usage: $0 [-b|--build <s|ns>] [-c|--config <s|ns>] [-t|--target <BoardName>] [-d|--deploy] [-p|--profile <bare|crypto|mstp>] [-m|--monitor <output_file>] [-vi|--visualizer <trace_file> <elf_file> <output_dir>]"
+            echo "Usage: $0 [-b|--build <s|ns>] [-c|--config <s|ns>] [-t|--target <BoardName>] [-d|--deploy] [-p|--profile <bare|crypto|mstp>] [-m|--monitor <output_file>] [-vi|--visualizer <trace_file> <elf_file> <output_dir>] [-fr|--force-regression]"
             exit 1
             ;;
     esac
@@ -187,15 +192,18 @@ if $DEPLOY; then
         #-----------------------------------------------------------------------
         # ATTENTION!
         #-----------------------------------------------------------------------
-        # The script below only needs to run once to set up the option bytes.
-        # If this is your first time running it, please uncomment the line below.
-        # Otherwise, you likely won't be able to run the code on your board.
-        # You can leave it uncommented, but it will add unnecessary time to each 
-        # run. Once the board's option bytes are configured, they persist across 
-        # power cycles, so you can leave this line commented out after the 
-        # initial setup.
-        #
-        ${TFM_SPE}/api_ns/regression.sh
+        # regression.sh configures the board's option bytes. This only needs to
+        # run ONCE per board (the setting persists across power cycles) and adds
+        # significant overhead to every deploy, so it is skipped by default.
+        # Pass -fr|--force-regression to run it, e.g. on first-time board setup
+        # or if the board hangs during initialization.
+        #-----------------------------------------------------------------------
+        if [[ "${FORCE_REGRESSION}" == true ]]; then
+            echo "[copilot] Running regression.sh to configure the board's option bytes..."
+            ${TFM_SPE}/api_ns/regression.sh
+        else
+            echo "[copilot] NOTE: skipping regression.sh (option-byte setup). If this is a fresh board or it hangs at initialization, re-run with -fr|--force-regression."
+        fi
         #-----------------------------------------------------------------------
 
         (cd "${TFM_SPE}/api_ns" && ./TFM_UPDATE.sh)
