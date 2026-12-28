@@ -135,7 +135,7 @@ def main():
     parser.add_argument('-p', '--patterns', required=True, 
                        help='File containing SHIFTS_u, SHIFTS_v, and SUBS arrays')
     parser.add_argument('-n', '--modulus', default=None,
-                       help='public RSA modulus N, makes production trace jitter errors correctlable')
+                       help='public RSA modulus N; verifies recovery and repairs a single missed shift')
     parser.add_argument('--modulus-from', default=None,
                        help='File to read the public modulus N from (alternitive to -n)')
 
@@ -161,14 +161,14 @@ def main():
             if p * q == N:
                 print("exact recovery, verified against public modulus N")
             else:
-                print("applying jitter correction")
+                print("verification failed; attempting single-shift correction")
                 fix = correct_with_modulus(SHIFTS_u, SHIFTS_v, SUBS, N)
                 if fix is None:
                     # The recovered primes do not multiply to the public modulus
-                    # and no single-step jitter correction fixes them. Fail loudly
+                    # and no single-shift correction fixes them. Fail loudly
                     # with a non-zero exit so a wrong key can never look like a pass.
                     print("RECOVERY FAILED: recovered primes do not satisfy the "
-                          "public modulus N, and no single-step jitter correction "
+                          "public modulus N, and no single-shift correction "
                           "was found.")
                     print(f"unverified p = 0x{p:x}", file=sys.stderr)
                     print(f"unverified q = 0x{q:x}", file=sys.stderr)

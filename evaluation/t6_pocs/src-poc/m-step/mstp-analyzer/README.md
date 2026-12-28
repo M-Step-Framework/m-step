@@ -13,7 +13,7 @@ and `SUBS` sequences of the extended-GCD loop, then inverts that sequence to
 recover the primes.
 
 It supports two trace formats and can optionally use the **public** RSA modulus
-`N` to verify the result and repair rare single-step measurement jitter.
+`N` to verify the result and repair a shift the templates occasionally miss.
 
 ## Directory Structure
 
@@ -46,7 +46,7 @@ mstp-analyzer/
 | `-t, --trace` | `<file>` | Trace file to analyze (default: `../traces/tfm-inv-mod-001/trace.txt`) |
 | `-v, --verbosity` | `0` \| `1` | `0` prints only the recovered key; `1` prints every stage (default: `0`) |
 | `-r, --raw` | - | Use production/raw-trace templates (for traces built with `MSTP_DEBUG=DEBUG_OFF`). Auto-adapts the templates to the trace's period |
-| `-n, --modulus` | `<hex>` | Public RSA modulus `N` in hex. Verifies the recovered primes and corrects single-step jitter |
+| `-n, --modulus` | `<hex>` | Public RSA modulus `N` in hex. Verifies the recovered primes and corrects a single missed shift |
 | `--modulus-from` | `<file>` | Read the public modulus `N` from a file (an `N = ...` line, or two prime lines whose product is `N`) |
 | `-h, --help` | - | Show help |
 
@@ -54,9 +54,9 @@ mstp-analyzer/
 
 The analyzer must be run in the same mode the trace was captured in:
 
-- **Debug (default)** — firmware built with `MSTP_DEBUG=DEBUG_ON`. Zero-step
+- **Debug (default)**: firmware built with `MSTP_DEBUG=DEBUG_ON`. Zero-step
   samples are dropped and lines are PC-tagged. Uses `patterns/*-inv-mod.txt`.
-- **Raw / production (`-r`)** — firmware built with `MSTP_DEBUG=DEBUG_OFF`.
+- **Raw / production (`-r`)**: firmware built with `MSTP_DEBUG=DEBUG_OFF`.
   Every secure-stack step is emitted. Uses `patterns/*-inv-mod-raw.txt`.
 
 Because the exact timing period of a production trace depends on the build,
@@ -64,28 +64,36 @@ Because the exact timing period of a production trace depends on the build,
 and remaps the canonical raw templates (reference period 11) to it. This lets
 the same templates match across different builds without hand-editing them.
 
-## Public Modulus: Verification and Jitter Correction
+## Public Modulus: Verification and Shift Correction
 
-Single-stepping can occasionally miscount a shift by one step, which otherwise
-produces a silently wrong key. Supplying the **public** modulus `N` (via `-n` or
-`--modulus-from`) lets the recovery:
+The recovered shift sequence can be off by one at a single step whose timing
+signature the fixed templates don't cover. This is **deterministic**. It is a
+gap in the template set, not board noise, so the same trace always reproduces
+the same off-by-one (and the same silently wrong key). Supplying the **public**
+modulus `N` (via `-n` or `--modulus-from`) lets the recovery:
 
-1. **Verify** the result — check that `p * q == N`.
-2. **Self-correct** — if it doesn't match, perturb each shift position by ±1..2
+1. **Verify** the result, check that `p * q == N`.
+2. **Self-correct**, if it doesn't match, perturb each shift position by ±1..2
    and accept the single change that makes `p * q == N`.
 
 `N` is public, so this is a legitimate use of known information; it only repairs
-measurement jitter and does not reveal the secret primes.
+a miscounted shift and does not reveal the secret primes. (Adding a template for
+the uncovered pattern is impractical: its signature is common enough that a
+template short enough to be a real shift would over-match and corrupt other
+steps, so the `N`-check is used instead.)
 
 Where `N` comes from:
 
 - **Raw mode** auto-reads `N` from the trace header when the capture includes
-  one (e.g. PoC#1 prints its per-run key), so no flag is needed.
+  one (e.g. PoC#1 prints its per-run key), so no flag is needed. (The auto-read
+  is raw-mode only: on the default debug run (`1-run-pocs.sh`) PoC#1 is recovered
+  without the `N`-check, which it doesn't need, while PoC#2 is verified via
+  `--modulus-from`.)
 - When the trace has no header (e.g. PoC#2), pass `--modulus-from <key file>`.
 
 **Loud failure:** if `N` is supplied, the primes don't satisfy it, and no
-single-step correction is found, `recover-keys-inv-mod.py` prints
-`RECOVERY FAILED` and exits non-zero — a mis-recovery can never be mistaken for
+single-shift correction is found, `recover-keys-inv-mod.py` prints
+`RECOVERY FAILED` and exits non-zero. A mis-recovery can never be mistaken for
 a pass.
 
 ## Examples
@@ -112,11 +120,11 @@ a pass.
 
 `1-analyze-trace.sh` runs these in order (see `scripts/`):
 
-1. **numerate-trace** — annotate each step with its instruction time.
-2. **adapt-patterns** *(raw mode only)* — remap templates to the trace period.
-3. **find-patterns** — locate the shift and `mbedtls_mpi_cmp_mpi` templates.
-4. **get-shifts-subs** — assemble the `SHIFTS_u` / `SHIFTS_v` / `SUBS` vectors.
-5. **recover-keys-inv-mod** — invert the sequence into `p`/`q`, then verify and
+1. **numerate-trace**: annotate each step with its instruction time.
+2. **adapt-patterns** *(raw mode only)*: remap templates to the trace period.
+3. **find-patterns**: locate the shift and `mbedtls_mpi_cmp_mpi` templates.
+4. **get-shifts-subs**: assemble the `SHIFTS_u` / `SHIFTS_v` / `SUBS` vectors.
+5. **recover-keys-inv-mod**: invert the sequence into `p`/`q`, then verify and
    correct against `N` if it was supplied.
 
 ## Troubleshooting
@@ -126,11 +134,11 @@ You are running an older copy of the analyzer. Make sure you are on the branch
 that contains the raw-mode changes.
 
 ### Recovery prints `RECOVERY FAILED`
-The recovered primes don't satisfy the supplied modulus `N` and the jitter could
-not be corrected. Usually this means the trace and the templates are mismatched
+The recovered primes don't satisfy the supplied modulus `N` and no single-shift
+correction fixes it. Usually this means the trace and the templates are mismatched
 (wrong `-r`/debug mode for how the firmware was built), the trace is truncated,
 or the key file doesn't match the key the victim actually used.
 
 ### Raw-mode recovery is wrong without an error
-Make sure a modulus is available — either present in the trace header or passed
-with `--modulus-from` — so the single-step jitter can be corrected and verified.
+Make sure a modulus is available, either present in the trace header or passed
+with `--modulus-from`; so the missed shift can be corrected and verified.

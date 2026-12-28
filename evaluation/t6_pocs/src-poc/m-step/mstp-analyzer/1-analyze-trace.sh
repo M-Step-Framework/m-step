@@ -9,7 +9,7 @@ TRACE=${INPUTS}/trace.txt  # Default trace file
 TRACE_NUM=${OUTPUTS}/trace_num.txt
 VERBOSITY=0  # Default verbosity level
 RAW_MODE=0 # Set by -r/--raw
-MODULUS="" # Optional public modulus N in hex for jitter correction
+MODULUS="" # Optional public modulus N in hex for shift verification/correction
 MODULUS_FROM="" # Optional file to read the modulus from
 SHIFTS_PATTERN=${PATTERNS}/patterns-shifts-inv-mod.txt # debug-trace shift templates (debug is default default)
 CMP_START=${PATTERNS}/pattern-cmp-inv-mod-start.txt
@@ -76,7 +76,7 @@ while [[ $# -gt 0 ]]; do
             echo "                           attemps to adapt the raw templates if patterns differ"
             echo "  -n, --modulus HEX         publicRSA modulus N (hex). Verifies the"
             echo "                           recovered primes against N and auto-corrects"
-            echo "                           single-step jitter errors"
+            echo "                           a single missed shift (template-coverage gap)"
             echo "  --modulus-from FILE       Read the PUBLIC modulus N from FILE (an"
             echo "                           'N = ...' line, or two prime lines)"
             echo "  -h, --help               Show this help message"
@@ -269,7 +269,7 @@ echo "Recovered private key prime numbers:"
 echo ""
 
 # The last script always shows output regardless of verbosity level
-# (-n/--modulus and --modulus-from supply the public modulus for jitter correction)
+# (-n/--modulus and --modulus-from supply the public modulus for shift verification and correction)
 RECOVER_ARGS=(--patterns ${OUTPUTS}/patterns-list-results.txt)
 if [[ -n "$MODULUS" ]]; then
     RECOVER_ARGS+=(--modulus "${MODULUS}")
