@@ -17,7 +17,11 @@ SERIAL_PORT = '/dev/ttyACM0'
 BAUD_RATE = 115200
 START_MARKER = "Hello NS World!!"
 END_MARKER = "End NS World!!"
-RESET_COMMAND = "STM32_Programmer_CLI -c port=SWD mode=UR"
+# Connecting with mode=UR halts the core and can leave every NVIC interrupt
+# pending when the tool detaches. The NS app then gets stuck in Default_Handler
+# as soon as it enables an IRQ without a handler (TIM7). -hardRst pulses NRST
+# after connecting, so that the board boots from a clean state.
+RESET_COMMAND = "STM32_Programmer_CLI -c port=SWD mode=UR -hardRst"
 TIMEOUT = 60*10  # seconds to wait for end marker
 
 # Global verbosity level
@@ -63,6 +67,7 @@ def capture_uart_output(log_file):
         # Wait for start marker
         vprint(1, f"Waiting for start marker: '{START_MARKER}'")
         capturing = False
+        timed_out = False
         log_lines = []
         start_time = time.time()
         
@@ -70,6 +75,13 @@ def capture_uart_output(log_file):
             if time.time() - start_time > TIMEOUT and not capturing:
                 print(f"Timeout waiting for start marker after {TIMEOUT}s")
                 return False
+            
+            # Checked before reading, so it also fires when the board is silent
+            if capturing and time.time() - start_time > TIMEOUT:
+                print(f"Timeout waiting for end marker after {TIMEOUT}s")
+                vprint(1, "Saving partial log...")
+                timed_out = True
+                break
             
             try:
                 line = ser.readline().decode('utf-8', errors='replace').rstrip()
@@ -98,12 +110,6 @@ def capture_uart_output(log_file):
                 if END_MARKER in line:
                     vprint(1, f">>> End marker detected! Capture complete.\n")
                     break
-            
-            # Timeout check while capturing
-            if capturing and time.time() - start_time > TIMEOUT:
-                print(f"Timeout waiting for end marker after {TIMEOUT}s")
-                vprint(1, "Saving partial log...")
-                break
         
         # Write to log file
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -118,7 +124,7 @@ def capture_uart_output(log_file):
         vprint(1, f"Logged {len(log_lines)} lines to {log_file}")
         
         ser.close()
-        return True
+        return not timed_out
         
     except serial.SerialException as e:
         print(f"Serial port error: {e}")
