@@ -111,9 +111,9 @@ def capture_uart_output(log_file):
                     vprint(1, f">>> End marker detected! Capture complete.\n")
                     break
         
-        # Write to log file
+        # Write to log file (truncate: each run starts clean, never concatenated)
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(log_file, 'a') as f:
+        with open(log_file, 'w') as f:
             f.write(f"\n{'='*60}\n")
             f.write(f"Test run at {timestamp}\n")
             f.write(f"{'='*60}\n")
