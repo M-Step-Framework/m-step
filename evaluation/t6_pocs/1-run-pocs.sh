@@ -173,7 +173,7 @@ echo "#------------------------------------------------------------------------"
 grep -E '^\s*(p|q) =' ${TRACE_POC1}
 echo "#------------------------------------------------------------------------"
 # In raw mode the analyzer auto-reads the PUBLIC modulus N from the trace header
-# (PoC1) to auto-correct rare single-step jitters. Debug does not need this
+# (PoC1) to repair a shift the templates can miss. Debug does not need this
 ${ANALYZER}/1-analyze-trace.sh ${ANALYZE_FLAG} -t ${TRACE_POC1}
 echo "#########################################################################"
 
@@ -189,6 +189,6 @@ grep -E '^\s*(P|Q) =' ${RSA_PRIV}
 echo "#------------------------------------------------------------------------"
 # PoC2's trace has no key header (unlike PoC1), so we always supply the PUBLIC
 # modulus N from the key file -- in every mode, not just raw. The analyzer uses
-# it to verify the recovery and correct any single-step jitter in the shifts.
+# it to verify the recovery and repair a shift the templates can miss.
 ${ANALYZER}/1-analyze-trace.sh ${ANALYZE_FLAG} -t ${TRACE_POC2} --modulus-from ${RSA_PRIV}
 echo "#########################################################################"
